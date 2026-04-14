@@ -1,38 +1,44 @@
-# 🏥 CliniQ: AI Clinical Analysis Engine
+# 🏥 CliniQ AI Engine
+*(Formerly DrStore)*
 
-**CliniQ** is a professional, high-performance **Clinical Laboratory AI Assistant**. Built on a modern **Retrieval-Augmented Generation (RAG)** pipeline, it is designed to ingest complex medical and lab reports (PDFs), automatically extract and structure critical clinical data, and provide an interactive AI chat interface for deep medical context exploration.
+**CliniQ AI Engine** is a professional, high-performance **Clinical Laboratory AI Assistant**. Built on a modern **Retrieval-Augmented Generation (RAG)** pipeline and deterministic JSON extraction, it is designed to ingest complex medical and lab reports (PDFs), automatically extract and structure critical clinical data, and export it into highly-styled medical documents or interactive AI conversations.
 
 [![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=Streamlit&logoColor=white)](https://streamlit.io/)
 [![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)](https://www.langchain.com/)
 [![Groq](https://img.shields.io/badge/Groq-f3d32e?style=for-the-badge)](https://groq.com/)
+[![ReportLab](https://img.shields.io/badge/ReportLab-4.4.10-EF3E36?style=for-the-badge)](https://www.reportlab.com/)
 
 ---
 
 ## 🚀 Enterprise Features
 
 - **Automated Demographics & Data Extraction**: Advanced NLP routines strip away PDF noise and extract Patient Demographics alongside vital laboratory metrics.
-- **Instant Clinical Reporting**: Uses **Groq's Llama 3.1 8B** model to instantly evaluate raw text and generate a structured **Clinical Laboratory Summary Report**, complete with severity assessments, abnormality flags, and actionable clinical advisory notes.
-- **Downloadable Standardized Reports**: Export the generated AI clinical insights directly into a highly-formatted, professional Markdown document.
-- **History-Aware Clinical Chat**: Ask complex medical questions about the uploaded documents. The application maintains conversational context using semantic vector search.
-- **Modular, Professional UI**: A clean, scalable Streamlit interface mimicking enterprise medical software. 
+- **Strict JSON AI Extraction**: Uses **Groq's Llama 3.1 8B** model to lock in deterministic accuracy, translating unstructured laboratory text into highly-structured clinical JSON schemas.
+- **Quick Clinical Abstracts(Summary)**: Instantly generate a concise "Quick Abstract" focusing purely on **Severity**, **Needs Improvement / Issues**, and **Good Factors**.
+- **Professional ReportLab PDF Export**: Export the AI findings directly into a beautifully-styled, clinical-grade **Native PDF**. This incorporates customized UI components (such as KPI color-coded badges, dynamic Medical Panels, and dual-column Risk Assessments)—completely surpassing standard text-based conversions.
+- **History-Aware Clinical Chat**: Ask complex medical questions about the uploaded documents directly from the UI. The application maintains conversational context using semantic vector search and generates styled AI avatar bubbles.
+- **Modular, Premium UI**: A clean, scalable Streamlit interface featuring gradient buttons, floating glassmorphism components, structured column layouts, and modern typography customized for a clinical feel.
 
 ---
 
 ## 🛠️ Architecture & Workflow
 
-CliniQ is built on a deliberately layered architecture (`src/`) targeting high maintainability and performance:
+CliniQ AI Engine is built on a purposefully layered architecture (`src/`) targeting high maintainability and layout perfection:
 
 ### 1. Ingestion & NLP Cleaning (`src/document_processor.py`)
-When a user uploads clinical PDFs, the application extracts raw text via `PyPDF2`. A stringent regex-based cleaning pipeline strips out boilerplate noise (e.g., repeating page numbers, logos, spacing artifacts) ensuring the LLM only evaluates relevant clinical data. The processed text is then chunked into optimized 1000-character segments.
+When a user uploads clinical PDFs, the application extracts raw text via `PyPDF2`. A stringent regex-based cleaning pipeline strips out boilerplate noise ensuring the LLM isolates relevant data. 
 
-### 2. AI Services & RAG Pipeline (`src/ai_services.py`)
-- **Report Generation Engine**: CliniQ passes the sanitized text into a carefully engineered LLM prompt targeting Llama 3.1 8B. The model acts as a clinical pathologist, formatting the data into a strict schema (Panels, Risks, Impressions).
-- **Vector Embeddings**: Text chunks are tokenized using `HuggingFaceEmbeddings` (`all-MiniLM-L6-v2`) and indexed locally using `FAISS` for rapid, zero-latency similarity search.
-- **RAG Chat Chain**: A custom LangChain history-aware retriever combines chat history with FAISS contextual lookups, ensuring the AI can answer follow-up medical queries accurately based *only* on the provided documents.
+### 2. AI Services & Determinism (`src/ai_services.py`)
+- **Report Generation Engine**: The sanitized text is passed to `Llama 3.1`. We enforce `temperature=0` alongside a master schema. This forces the LLM to output a JSON dictionary consisting of `patient`, `kpi_metrics`, `panels`, and `advisories` instead of unreliable text blocks.
+- **Vector Embeddings**: Text chunks are tokenized using `HuggingFaceEmbeddings` and indexed locally using `FAISS` for rapid, zero-latency similarity search.
+- **RAG Chat Chain**: A custom LangChain history-aware retriever combines chat history with FAISS contextual lookups.
 
-### 3. Presentation Layer (`app.py`, `src/ui/`)
-The front-end acts as a lightweight orchestrator connecting the AI services to the user. It features a custom-styled, professional CSS interface mimicking premium clinical dashboards, complete with status badges, progress loaders, and clear chat separations.
+### 3. ReportLab UI Engineering (`src/document_exporter.py`)
+Instead of simple Markdown, we dynamically render the exported PDF using `ReportLab`. The system intercepts the AI's JSON output and maps it directly to styled `<Table>` and `<ParagraphStyle>` objects. Blood test results are automatically color-coded `Green/Red/Amber` natively inside the PDF builder.
+
+### 4. Presentation Layer (`app.py`, `src/ui/`, `htmlTemplates.py`)
+The front-end is orchestrated dynamically, utilizing specific `<style>` injections from `htmlTemplates.py`. It includes advanced alignment controls for responsive chat components and download buttons.
 
 ---
 
@@ -50,10 +56,6 @@ Create and activate a virtual environment:
 # macOS/Linux
 python3 -m venv venv
 source venv/bin/activate
-
-# Windows
-python -m venv venv
-.\venv\Scripts\activate
 ```
 
 ### 3. Install Dependencies
@@ -72,7 +74,7 @@ HUGGINGFACEHUB_API_TOKEN=your_huggingface_token_here
 
 ## 🏃 Running the Application
 
-Launch the CliniQ dashboard local server:
+Launch the local server:
 ```bash
 streamlit run app.py
 ```
@@ -86,14 +88,15 @@ streamlit run app.py
 ├── app.py                      # Main Streamlit Orchestrator
 ├── src/
 │   ├── ui/                     # Modular Presentation Layer
-│   │   ├── sidebar.py          # Upload and Processing Controls
-│   │   └── chat_interface.py   # RAG Chat and Report View
-│   ├── document_processor.py   # PDF NLP, Text Extraction & Cleaning
-│   └── ai_services.py          # LLM Prompting, FAISS VectorStore, & Chains
-├── htmlTemplates.py            # Global Design System (Custom CSS & Avatars)
+│   │   ├── sidebar.py          # Upload, Branding, and Analysis Controls
+│   │   └── chat_interface.py   # RAG Chat UI, Summary Toggles, PDF Downloads
+│   ├── document_processor.py   # NLP, Text Extraction & Chunking
+│   ├── ai_services.py          # Deterministic JSON Prompting & VectorStore
+│   └── document_exporter.py    # ReportLab Template Engine (PDF Builder)
+├── htmlTemplates.py            # Global UI Design System & Chat Bubbles
 ├── requirements.txt            # System dependencies
 └── .env                        # Private Environment Variables
 ```
 
 ---
-*⚠️ **Disclaimer**: CliniQ is an AI-assisted clinical summary tool for informational purposes only. All clinical decisions must be made by a qualified and licensed medical professional.*
+*⚠️ **Disclaimer**: CliniQ AI Engine is an AI-assisted clinical summary tool for informational purposes only. All clinical decisions must be made by a qualified and licensed medical professional.*

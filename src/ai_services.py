@@ -6,105 +6,127 @@ from langchain.chains.combine_documents import create_stuff_documents_chain
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 
+def generate_short_summary(text):
+    """
+    Generates a concise summary focusing on severity, key issues, and healthy markers.
+    """
+    llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0)
+    prompt = f"""
+You are a professional clinical assistant. Read the following medical/lab report text and provide a concise, high-level summary. Focus strictly on these 3 points:
+1. Overall Severity (e.g., Normal, Mild Concern, High Risk).
+2. Needs to be Better / Issues (Any abnormal or critical markers that require attention).
+3. Good / Better Factors (Markers that are in optimal/healthy ranges).
+
+Format your response exactly like this:
+*Severity:* [Your Assessment]
+
+**Issues / Needs Improvement:** [List of issues in 1-2 sentences. Say 'None' if everything is optimal.]
+
+**Good / Better Factors:** [List of good things in 1-2 sentences.]
+
+Text to analyze:
+{text[:5000]}
+"""
+    response = llm.invoke(prompt)
+    return response.content
+
+
+import json
+
 def generate_clinical_report(text):
     """
     Takes cleaned clinical text and runs it through the LLM to generate a professional
-    clinical lab summary report aligned with the structure of a real clinical document.
-    
-    Output mirrors a structured Clinical Laboratory Summary Report with:
-      - Patient Demographics
-      - Laboratory Findings per panel (with Test, Result, Reference, Status, Clinical Note)
-      - Risk Assessment
-      - Significant Findings
-      - Clinical Impression
-      - Advisory Notes
+    clinical lab summary report in a strict JSON format matching the ReportLab template.
     """
-    llm = ChatGroq(model_name="llama-3.1-8b-instant")
-
+    llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0)
     prompt = f"""
 You are a professional clinical pathologist AI assistant. Analyze the following medical/lab report text
-and produce a comprehensive, structured Clinical Laboratory Summary Report.
+and extract the data into a STRICT JSON format.
 
-Extract all available data and format the output EXACTLY as shown below.
-Use 'Not Mentioned' if a field is not found. Do NOT use markdown headings with # or emojis.
-Use plain-text formatting with pipes and dashes as shown.
+Your output must be ONLY valid JSON. Do NOT include markdown code block syntax (e.g. ```json).
+Do NOT include any preamble or postscript. Just the JSON object.
 
-=====================================================
-CLINICAL LABORATORY SUMMARY REPORT
-=====================================================
-
-PATIENT DEMOGRAPHICS
---------------------
-Name             : [Patient Full Name or 'Not Mentioned']
-Age / Gender     : [Age] / [Male/Female/Other]
-Patient ID       : [ID if mentioned, else 'Not Mentioned']
-Sample Collected : [Collection Date]
-Report Date      : [Report Date]
-Referred By      : [Doctor name or 'Self']
-Laboratory       : [Lab Name and City/Location]
-
-=====================================================
-LABORATORY FINDINGS
-=====================================================
-
-For EACH test panel found (e.g., Glycemic Panel, Lipid Profile, Urinalysis, CBC, LFT, KFT, etc.),
-output the following block. Include ALL tests found in the document.
-
-[Panel Name - e.g., Glycemic / Diabetes Panel]
------------------------------------------------
-Test                    | Result         | Reference       | Status   | Clinical Note
-------------------------+----------------+-----------------+----------+-----------------------------------
-[Test Name]             | [Value + Unit] | [Normal Range]  | Normal / High / Low / Critical | [1-line clinical interpretation]
-
-[Next Panel Name - e.g., Lipid Profile]
------------------------------------------------
-Test                    | Result         | Reference       | Status   | Clinical Note
-------------------------+----------------+-----------------+----------+-----------------------------------
-[Test Name]             | [Value + Unit] | [Normal Range]  | Normal / High / Low / Critical | [1-line clinical interpretation]
-
-(... repeat for every panel found in the document)
-
-=====================================================
-RISK ASSESSMENT
-=====================================================
-Metabolic Risk    : [Low / Moderate / High]
-Cardiovascular    : [Low / Moderate / High]
-Renal Risk        : [None / Low / Moderate / High]
-Other Risk        : [None or specify]
-
-=====================================================
-SIGNIFICANT FINDINGS
-=====================================================
-[Write a single concise sentence. If everything is normal, write:
-"No significant abnormalities detected. All reported values fall within their respective reference ranges."
-If not, list each abnormal test and its deviation clearly.]
-
-=====================================================
-CLINICAL IMPRESSION
-=====================================================
-[Write a professional 3-4 sentence clinical paragraph. Refer to the patient by name if available.
-Summarize overall health status, key normal findings, any concerning values, and recommended monitoring.]
-
-=====================================================
-ADVISORY NOTE
-=====================================================
-1. [First recommendation based on the findings]
-2. [Second recommendation or lifestyle advice]
-3. [Follow-up test or specialist consultation if needed]
-
--------------------------------------------------------
-DISCLAIMER: This report is an AI-assisted clinical summary for informational purposes only.
-All clinical decisions must be made by a qualified and licensed medical professional.
-This document is not valid for medico-legal purposes.
-Status: DRAFT
--------------------------------------------------------
+SCHEMA:
+{{
+  "patient": {{
+    "name": "[Patient Full Name or 'Not Mentioned']",
+    "age": "[Age] (e.g., 52 Years)",
+    "gender": "[Male/Female/Other]",
+    "id": "[Patient/Sample ID or 'Not Mentioned']",
+    "ref": "[Doctor name or 'Self']",
+    "collected": "[Collection Date & Time]",
+    "reported": "[Report Date & Time]",
+    "lab": "[Lab Name and Location]"
+  }},
+  "kpi_metrics": [
+    {{
+      "label": "[Test Name (e.g., Hemoglobin)]",
+      "value": "[Value without unit]",
+      "unit": "[Unit (e.g., g/dL)]",
+      "status": "[Strictly one of: Normal, Low, High, Elevated]"
+    }}
+    // Include 5-8 major KPIs
+  ],
+  "panels": [
+    {{
+      "name": "[Panel Name e.g., Complete Blood Count]",
+      "rows": [
+        {{
+          "test": "[Test Name]",
+          "result": "[Value + Unit]",
+          "ref": "[Normal Range]",
+          "status": "[Normal, Low, High, Elevated]",
+          "note": "[1-line short clinical interpretation]"
+        }}
+      ]
+    }}
+    // Include all test panels found
+  ],
+  "findings": [
+    {{
+      "title": "[Short title of an abnormal or key finding]",
+      "desc": "[One sentence description/implication]"
+    }}
+  ],
+  "risks": [
+    {{"label": "Metabolic", "value": "[Low/Moderate/High/Not assessed]"}},
+    {{"label": "Cardiovascular", "value": "[Low/Moderate/High/Not assessed]"}},
+    {{"label": "Renal", "value": "[None/Low/Moderate/High/Not assessed]"}},
+    {{"label": "Other", "value": "[Specify or 'None']"}}
+  ],
+  "impression": "[A professional 3-4 sentence clinical paragraph summarizing overall health status based on the findings.]",
+  "advisory": [
+    "[Recommendation 1]",
+    "[Recommendation 2]"
+  ]
+}}
 
 TEXT TO ANALYZE:
 {text[:5000]}
 """
 
     response = llm.invoke(prompt)
-    return response.content
+    raw_str = response.content.strip()
+    
+    # Strip markdown code blocks if the LLM hallucinated them
+    if raw_str.startswith("```json"):
+        raw_str = raw_str[7:]
+    if raw_str.startswith("```"):
+        raw_str = raw_str[3:]
+    if raw_str.endswith("```"):
+        raw_str = raw_str[:-3]
+        
+    try:
+        data = json.loads(raw_str.strip())
+        return data
+    except json.JSONDecodeError:
+        print("Failed to decode JSON:", raw_str)
+        # Fallback dummy if it fatally fails
+        return {
+            "patient": {"name": "Parse Error", "age": "-", "gender": "-", "id": "-", "ref": "-", "collected": "-", "reported": "-", "lab": "-"},
+            "kpi_metrics": [], "panels": [], "findings": [],
+            "risks": [{"label": "Status", "value": "Failed to Parse Data"}], "impression": "Could not extract.", "advisory": []
+        }
 
 
 def get_vectorstore(text_chunks):

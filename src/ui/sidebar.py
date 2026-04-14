@@ -1,6 +1,6 @@
 import streamlit as st
 from src.document_processor import get_pdf_text, clean_text, get_text_chunks
-from src.ai_services import generate_clinical_report, get_vectorstore, get_conversation_chain
+from src.ai_services import generate_clinical_report, get_vectorstore, get_conversation_chain, generate_short_summary
 
 
 def render_sidebar():
@@ -8,11 +8,14 @@ def render_sidebar():
     with st.sidebar:
 
         # ── Branding ────────────────────────────────────────────────────────
+        col1, col2 = st.columns([1, 4])
+        with col1:
+            st.image("/Users/bhaskarpandey/Downloads/med.png", width=50)
+        with col2:
+            st.markdown('<div style="font-size: 1.5rem; font-weight: 800; color: #f8fafc; margin-top: 8px;">CliniQ</div>', unsafe_allow_html=True)
+        
         st.markdown("""
-        <div style="padding: 1.25rem 0 0.5rem; border-bottom: 1px solid #334155; margin-bottom: 1rem;">
-            <div style="font-size: 1.5rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.02em;">
-                🏥 CliniQ
-            </div>
+        <div style="padding-bottom: 0.5rem; border-bottom: 1px solid #334155; margin-bottom: 1rem;">
             <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.2rem; letter-spacing: 0.04em;">
                 CLINICAL AI ENGINE v1.0
             </div>
@@ -42,22 +45,11 @@ def render_sidebar():
         # ── Action Buttons ───────────────────────────────────────────────────
         st.markdown('<p class="sidebar-label" style="margin-top:1rem;">⚙️ Actions</p>', unsafe_allow_html=True)
 
-        col1, col2 = st.columns(2)
-        with col1:
-            process_clicked = st.button(
-                "▶  Analyze",
-                type="primary",
-                use_container_width=True
-            )
-        with col2:
-            if st.session_state.get("clinical_report"):
-                st.download_button(
-                    label="⬇  Export",
-                    data=st.session_state.clinical_report,
-                    file_name="clinical_report.md",
-                    mime="text/markdown",
-                    use_container_width=True
-                )
+        process_clicked = st.button(
+            "▶  Analyze",
+            type="primary",
+            use_container_width=True
+        )
 
         # ── Process Logic ─────────────────────────────────────────────────────
         if process_clicked:
@@ -72,8 +64,11 @@ def render_sidebar():
                     progress_bar.progress(35, text="🧹  Cleaning & normalizing...")
                     cleaned_text = clean_text(raw_text)
 
-                    progress_bar.progress(55, text="🤖  Generating clinical report...")
+                    progress_bar.progress(50, text="🤖  Generating clinical report...")
                     st.session_state.clinical_report = generate_clinical_report(cleaned_text)
+
+                    progress_bar.progress(65, text="✨  Generating summary...")
+                    st.session_state.short_summary = generate_short_summary(cleaned_text)
 
                     progress_bar.progress(75, text="📦  Building knowledge index...")
                     text_chunks = get_text_chunks(raw_text)
