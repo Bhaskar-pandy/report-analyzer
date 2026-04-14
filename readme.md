@@ -1,5 +1,5 @@
 # 🏥 CliniQ AI Engine
-*(Formerly DrStore)*
+
 
 **CliniQ AI Engine** is a professional, high-performance **Clinical Laboratory AI Assistant**. Built on a modern **Retrieval-Augmented Generation (RAG)** pipeline and deterministic JSON extraction, it is designed to ingest complex medical and lab reports (PDFs), automatically extract and structure critical clinical data, and export it into highly-styled medical documents or interactive AI conversations.
 
